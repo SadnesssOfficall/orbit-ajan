@@ -23,7 +23,8 @@ const BASE = (process.env.ORBIT_BASE || "https://orbit.sorvia.net/v1").replace(/
 const KEY = process.env.ORBIT_API_KEY;
 const DEFAULT = process.env.ORBIT_MODEL || "";
 const FALLBACK = (process.env.ORBIT_FALLBACK || "").split(",").filter(Boolean);
-if (!KEY) { console.error("ORBIT_API_KEY yok. ~/.config/orbit-ajan/env dosyasına ORBIT_API_KEY=orb_... yazın."); process.exit(2); }
+const LOCAL_CMDS = new Set(["codex", "local"]);
+if (!KEY && !LOCAL_CMDS.has(process.argv[2])) { console.error("ORBIT_API_KEY yok. ~/.config/orbit-ajan/env dosyasına ORBIT_API_KEY=orb_... yazın."); process.exit(2); }
 
 async function api(p, body, timeoutMs = 180000) {
   const ac = new AbortController(); const t = setTimeout(() => ac.abort(), timeoutMs);
@@ -45,6 +46,8 @@ for (let i = 0; i < args.length; i++) {
   else if (a === "--file") opt.files.push(args[++i]);
   else if (a === "--max") opt.max = Number(args[++i]);
   else if (a === "--json") opt.json = true;
+  else if (a === "--dir") opt.dir = args[++i];
+  else if (a === "--write") opt.write = true;
   else rest.push(a);
 }
 async function prompt() {
@@ -82,6 +85,26 @@ if (cmd === "models") {
     console.log(`\n===== ${opt.models[i]} =====`);
     console.log(r.status === "fulfilled" ? r.value.text : `HATA: ${r.reason.message}`);
   });
+} else if (cmd === "codex") {
+  // Yerel Codex CLI (ChatGPT aboneliği) alt ajan: varsayılan salt okunur, --write ile dosya yazabilir.
+  const { spawnSync } = await import("node:child_process");
+  const p = await prompt();
+  const out = path.join(os.tmpdir(), `codex-son-${process.pid}.txt`);
+  const a = ["exec", "--skip-git-repo-check", "-s", opt.write ? "workspace-write" : "read-only", "-o", out];
+  const q = (v) => (process.platform === "win32" ? `"${v}"` : v);
+  if (opt.dir) a.push("-C", q(opt.dir));
+  if (opt.model) a.push("-m", q(opt.model));
+  a.push("-");
+  process.removeAllListeners("warning");
+  const r = spawnSync(process.env.CODEX_BIN || "codex", a, { input: p, encoding: "utf8", shell: process.platform === "win32", maxBuffer: 64 << 20, timeout: Number(process.env.CODEX_TIMEOUT_MS || 1800000) });
+  if (fs.existsSync(out)) { console.log(fs.readFileSync(out, "utf8").trim()); fs.rmSync(out); }
+  else { console.error((r.stderr || r.stdout || String(r.error || "")).split("\n").slice(-15).join("\n")); process.exitCode = 1; }
+} else if (cmd === "local") {
+  // Yerel Ollama modeli (ücretsiz, çevrimdışı)
+  const p = await prompt();
+  const base = process.env.OLLAMA_URL || "http://127.0.0.1:11434";
+  const r = await fetch(base + "/api/chat", { method: "POST", body: JSON.stringify({ model: opt.model || process.env.OLLAMA_MODEL || "qwen2.5:7b-instruct", stream: false, messages: [...(opt.system ? [{ role: "system", content: opt.system }] : []), { role: "user", content: p }] }) });
+  const d = await r.json(); if (!r.ok) { console.error(d.error || r.status); process.exitCode = 1; } else console.log(d.message?.content ?? "");
 } else {
-  console.log("komutlar: models [filtre] | ask [--model M] \"istem\" | fan --models a,b \"istem\"");
+  console.log("komutlar: models | ask | fan | codex [--dir D] [--write] | local [--model M]");
 }

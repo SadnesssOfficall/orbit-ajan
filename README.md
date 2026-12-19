@@ -28,6 +28,11 @@ notepad "$HOME\.config\orbit-ajan\env"
 
 API anahtarını Orbit panelindeki **API anahtarları** bölümünden kendi hesabınla oluştur. Model kimlikleri hesaba göre değişir; `models` komutuyla kendi listene bak ve `ORBIT_MODEL`'i ona göre ayarla.
 
+## Yerel alt ajanlar
+
+- **Codex**: `npm i -g @openai/codex` + `codex login` yeterli; `node scripts/orbit.mjs codex "görev" --dir <klasör>`.
+- **Ollama**: kuruluysa `node scripts/orbit.mjs local "istem"`.
+
 ## Kullanım
 
 Claude Code'da "orbit'e sor", "ikinci görüş al", "bunu orbit modellerine dağıt" demen yeterli. Elle:

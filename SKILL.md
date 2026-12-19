@@ -1,6 +1,6 @@
 ---
 name: orbit-ajan
-description: Orbit (orbit.sorvia.net) AI hub'daki modelleri Claude Code'un yardımcı ajanı olarak kullanır. Claude ağır işleri (kod yazma, mimari, hata ayıklama, son karar) kendisi yapar; özetleme, taslak, çeviri, ikinci görüş, test fikri, toplu metin işleme gibi yan işleri Orbit modellerine devreder. Kullanıcı "orbit", "orbit modelleri", "yardımcı model", "ikinci görüş al", "orbit'e sor" dediğinde ya da çok sayıda bağımsız hafif iş olduğunda kullan.
+description: Orbit (orbit.sorvia.net) AI hub'daki modelleri, yerel Codex CLI'yi ve Ollama'yı Claude Code'un yardımcı ajanı olarak kullanır. Claude ağır işleri (kod yazma, mimari, hata ayıklama, son karar) kendisi yapar; özetleme, taslak, çeviri, ikinci görüş, test fikri, toplu metin işleme gibi yan işleri Orbit modellerine devreder. Kullanıcı "orbit", "orbit modelleri", "yardımcı model", "ikinci görüş al", "orbit'e sor" dediğinde ya da çok sayıda bağımsız hafif iş olduğunda kullan.
 ---
 
 # Orbit yardımcı ajan
@@ -65,6 +65,18 @@ node $S fan --models a,b,c --file plan.md "Bu plandaki riskleri sırala"
 - `ask`: tek model; `ORBIT_MODEL` ve `ORBIT_FALLBACK` sırayla denenir, biri çalışınca durur.
 - `fan`: aynı istem birden çok modele paralel gider; Claude cevapları karşılaştırır.
 - `--json`: makine okunur çıktı (model, metin, token kullanımı).
+
+### Yerel alt ajanlar (bilgisayardaki hesaplar)
+
+```bash
+node $S codex "Bu klasördeki testlerin neyi kapsamadığını listele" --dir D:/proje        # salt okunur
+node $S codex --write --dir D:/proje-worktree "X fonksiyonuna birim testi yaz"            # dosya yazabilir
+node $S local "Bu metni 2 cümlede özetle" --file not.txt                                   # Ollama, ücretsiz
+```
+
+- `codex`: makinedeki Codex CLI'yi (ChatGPT aboneliği, `codex login`) gerçek bir alt ajan olarak çalıştırır; dosya okur, komut çalıştırır, son mesajını döner. Varsayılan **salt okunur**. `--write` yalnız ayrı bir git worktree'de ya da Claude'un sonradan diff'ini inceleyeceği yerde kullanılır; aynı dosyaya Claude ve Codex aynı anda yazmaz.
+- `local`: Ollama'daki yerel model (`OLLAMA_MODEL`, varsayılan qwen2.5:7b-instruct). İnternet ve kota gerektirmez, kalitesi düşük; yalnız basit özet/sınıflandırma.
+- Codex'e verilen iş Claude'un yaptığı işin yerine geçmez: Codex'in değişikliği her zaman `git diff` ile okunur, test edilir, gerekirse düzeltilir.
 
 ## Çalışma şekli
 
